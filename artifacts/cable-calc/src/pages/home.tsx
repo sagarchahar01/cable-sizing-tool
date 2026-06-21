@@ -23,10 +23,11 @@ import {
   useGetCalculationHistory, 
   getGetCalculationHistoryQueryKey 
 } from "@workspace/api-client-react";
-import { 
+import type { 
   CalculationInput,
-  CalculationResult
-} from "@workspace/api-client-react/src/generated/api.schemas";
+  CalculationResult,
+  CableSizeOption
+} from "@workspace/api-client-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -675,7 +676,7 @@ export default function Home() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {calculationResult.result.allSizesEvaluated.map((size) => (
+                          {calculationResult.result.allSizesEvaluated.map((size: CableSizeOption) => (
                             <TableRow key={size.sizeMm2} className={size.sizeMm2 === calculationResult.result.recommendedCableSizeMm2 ? "bg-primary/5 font-medium" : ""}>
                               <TableCell>{size.sizeMm2}</TableCell>
                               <TableCell>{size.capacityAmps}</TableCell>
@@ -766,7 +767,7 @@ export default function Home() {
       </div>
 
       {/* Label component since we don't have it directly imported but used it in RadioGroup */}
-      <style dangerouslySetContent={{__html: `
+      <style dangerouslySetInnerHTML={{__html: `
         .hide-scrollbar::-webkit-scrollbar {
           display: none;
         }
