@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "D-ZHS6-HRmfgx9sO3HjRC"
+uri = "file://artifacts/cable-calc/public/og-image.png"
+type = "image"
+title = "Cable Sizing Calculator OG Image"

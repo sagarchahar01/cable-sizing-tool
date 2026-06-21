@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Cable Sizing & Voltage Drop Calculator"
+version = "1.0.0"
+id = "artifacts/cable-calc"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 25834
+
+[services.development]
+run = "pnpm --filter @workspace/cable-calc run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/cable-calc", "run", "build" ]
+publicDir = "artifacts/cable-calc/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "25834"
+BASE_PATH = "/"

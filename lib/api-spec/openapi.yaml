@@ -3,13 +3,15 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Cable Sizing & Voltage Drop Calculator API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: calculator
+    description: Cable sizing calculation operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,76 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /calculate:
+    post:
+      operationId: calculate
+      tags: [calculator]
+      summary: Run cable sizing calculation
+      description: Calculates recommended cable size and voltage drop based on IS 732 standards, and stores the result in the database
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CalculationInput"
+      responses:
+        "200":
+          description: Calculation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalculationRecord"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /calculations/history:
+    get:
+      operationId: getCalculationHistory
+      tags: [calculator]
+      summary: Get recent calculations
+      description: Returns the last 5 calculations stored in the database
+      responses:
+        "200":
+          description: List of recent calculations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CalculationRecord"
+
+  /calculations/{id}/pdf:
+    get:
+      operationId: downloadCalculationPdf
+      tags: [calculator]
+      summary: Download calculation PDF report
+      description: Generates and returns a PDF report for a specific calculation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: PDF file
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Calculation not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +106,142 @@ components:
       required:
         - status
 
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    CalculationInput:
+      type: object
+      required:
+        - loadType
+        - systemType
+        - cableLength
+        - conductorMaterial
+        - permissibleVoltageDropPct
+      properties:
+        loadType:
+          type: string
+          enum: [current, power]
+          description: "Whether user is entering current directly or calculating from power"
+        currentAmps:
+          type: ["number", "null"]
+          description: "Direct current input in Amperes (required when loadType=current)"
+        powerKw:
+          type: ["number", "null"]
+          description: "Power in kW (used when loadType=power)"
+        powerHp:
+          type: ["number", "null"]
+          description: "Power in HP (used when loadType=power, alternative to powerKw)"
+        voltage:
+          type: ["number", "null"]
+          description: "System voltage in Volts (required when loadType=power)"
+        powerFactor:
+          type: ["number", "null"]
+          description: "Power factor, default 0.8 (required when loadType=power)"
+        systemType:
+          type: string
+          enum: [single_phase, three_phase]
+          description: "Single-phase (230V) or Three-phase (415V)"
+        cableLength:
+          type: number
+          description: "One-way cable length in meters"
+          exclusiveMinimum: 0
+        conductorMaterial:
+          type: string
+          enum: [copper, aluminum]
+          description: "Conductor material"
+        permissibleVoltageDropPct:
+          type: number
+          enum: [3, 5]
+          description: "Permissible voltage drop percentage: 3 (lighting) or 5 (power)"
+
+    CalculationResult:
+      type: object
+      required:
+        - calculatedCurrentAmps
+        - recommendedCableSizeMm2
+        - voltageDropVolts
+        - voltageDropPct
+        - systemVoltage
+        - capacityCheck
+        - capacityAmps
+        - summary
+        - conductorMaterial
+        - systemType
+        - cableLength
+        - permissibleVoltageDropPct
+        - allSizesEvaluated
+      properties:
+        calculatedCurrentAmps:
+          type: number
+          description: "Current in Amperes (calculated from power or directly provided)"
+        recommendedCableSizeMm2:
+          type: number
+          description: "Recommended cable cross-section in mm²"
+        voltageDropVolts:
+          type: number
+          description: "Voltage drop in Volts for the recommended cable"
+        voltageDropPct:
+          type: number
+          description: "Voltage drop as a percentage of system voltage"
+        systemVoltage:
+          type: number
+          description: "System voltage used (230 for single-phase, 415 for three-phase)"
+        capacityCheck:
+          type: string
+          enum: [pass, fail]
+          description: "Whether current rating is adequate"
+        capacityAmps:
+          type: number
+          description: "Current carrying capacity of the recommended cable"
+        summary:
+          type: string
+          description: "Plain-English summary of the result"
+        conductorMaterial:
+          type: string
+          enum: [copper, aluminum]
+        systemType:
+          type: string
+          enum: [single_phase, three_phase]
+        cableLength:
+          type: number
+        permissibleVoltageDropPct:
+          type: number
+        allSizesEvaluated:
+          type: array
+          items:
+            $ref: "#/components/schemas/CableSizeOption"
+
+    CableSizeOption:
+      type: object
+      required: [sizeMm2, capacityAmps, voltageDropVolts, voltageDropPct, meetsCurrentRating, meetsVoltageDrop]
+      properties:
+        sizeMm2:
+          type: number
+        capacityAmps:
+          type: number
+        voltageDropVolts:
+          type: number
+        voltageDropPct:
+          type: number
+        meetsCurrentRating:
+          type: boolean
+        meetsVoltageDrop:
+          type: boolean
+
+    CalculationRecord:
+      type: object
+      required: [id, createdAt, input, result]
+      properties:
+        id:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        input:
+          $ref: "#/components/schemas/CalculationInput"
+        result:
+          $ref: "#/components/schemas/CalculationResult"
