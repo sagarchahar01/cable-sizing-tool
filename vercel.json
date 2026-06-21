@@ -1,0 +1,12 @@
+{
+  "buildCommand": "pnpm run build:vercel",
+  "outputDirectory": "artifacts/cable-calc/dist/public",
+  "functions": {
+    "api/server.ts": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/server" }
+  ]
+}
